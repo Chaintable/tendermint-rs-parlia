@@ -1,3 +1,4 @@
+// Modified for leafage-evm: use checked timestamp conversion with prost-types 0.12.
 //! Timestamps used by Tendermint blockchains
 
 use crate::error::{Error, Kind};
@@ -28,15 +29,22 @@ impl TryFrom<Timestamp> for Time {
     fn try_from(value: Timestamp) -> Result<Self, Self::Error> {
         // prost_types::Timestamp has a SystemTime converter but
         // tendermint_proto::Timestamp can be JSON-encoded
-        let prost_value = prost_types::Timestamp {
+        let mut prost_value = prost_types::Timestamp {
             seconds: value.seconds,
             nanos: value.nanos,
         };
-        Ok(SystemTime::try_from(prost_value)
-            .map_err(|e| {
-                Kind::OutOfRange.context(format!("time before EPOCH by {} seconds", e.as_secs()))
-            })?
-            .into())
+        // Preserve the Parlia fork's rejection of pre-epoch timestamps.
+        prost_value.normalize();
+        if prost_value.seconds < 0 {
+            return Err(Kind::OutOfRange.context("time before EPOCH").into());
+        }
+        DateTime::from_timestamp(prost_value.seconds, prost_value.nanos as u32)
+            .map(Time)
+            .ok_or_else(|| {
+                Kind::OutOfRange
+                    .context("timestamp outside chrono range")
+                    .into()
+            })
     }
 }
 

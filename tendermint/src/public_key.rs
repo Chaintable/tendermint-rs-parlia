@@ -1,3 +1,4 @@
+// Modified for leafage-evm: use the imported Sum enum directly on Rust 1.100.
 //! Public keys used in Tendermint networks
 
 pub use ed25519_dalek::PublicKey as Ed25519;
@@ -84,15 +85,11 @@ impl From<PublicKey> for RawPublicKey {
     fn from(value: PublicKey) -> Self {
         match value {
             PublicKey::Ed25519(ref pk) => RawPublicKey {
-                sum: Some(tendermint_proto::crypto::public_key::Sum::Ed25519(
-                    pk.as_bytes().to_vec(),
-                )),
+                sum: Some(Sum::Ed25519(pk.as_bytes().to_vec())),
             },
             #[cfg(feature = "secp256k1")]
             PublicKey::Secp256k1(ref pk) => RawPublicKey {
-                sum: Some(tendermint_proto::crypto::public_key::Sum::Secp256k1(
-                    pk.as_bytes().to_vec(),
-                )),
+                sum: Some(Sum::Secp256k1(pk.as_bytes().to_vec())),
             },
         }
     }
